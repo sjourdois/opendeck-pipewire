@@ -12,6 +12,7 @@ mod names;
 mod pw;
 mod refresh;
 mod render;
+mod steam;
 mod trace;
 mod ui;
 

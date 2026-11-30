@@ -6,10 +6,10 @@ use std::sync::{Arc, Mutex};
 
 use anyhow::Result;
 
-use crate::command::Command;
+use crate::command::{AppTarget, Command};
 
 use super::backend::run_loop;
-use super::{AppDesc, Channels, SinkDesc, SinkSnapshot};
+use super::{AppDesc, Channels, SinkDesc, SinkSnapshot, SteamGame};
 
 /// Cheap, cloneable handle held by every action.
 #[derive(Clone)]
@@ -20,6 +20,7 @@ pub struct PwHandle {
 	sinks: Arc<Mutex<Vec<SinkDesc>>>,
 	sources: Arc<Mutex<Vec<SinkDesc>>>,
 	apps: Arc<Mutex<Vec<AppDesc>>>,
+	steam_game: Arc<Mutex<Option<SteamGame>>>,
 	default_sink_name: Arc<Mutex<Option<String>>>,
 	default_source_name: Arc<Mutex<Option<String>>>,
 	stream_targets: Arc<Mutex<HashMap<String, String>>>,
@@ -95,15 +96,24 @@ impl PwHandle {
 		self.stream_sinks.lock().unwrap().get(stream).cloned()
 	}
 
-	/// Live aggregate (volume_cubic, mute) of an app's streams by
-	/// `application.name`, if it is currently producing audio.
-	pub fn app_state(&self, name: &str) -> Option<(f32, bool)> {
-		self.apps
-			.lock()
-			.unwrap()
-			.iter()
-			.find(|a| a.name == name)
-			.map(|a| (a.volume_cubic, a.mute))
+	/// Live aggregate (volume_cubic, mute) of the streams `target` designates,
+	/// if they are currently producing audio.
+	pub fn app_state(&self, target: &AppTarget) -> Option<(f32, bool)> {
+		match target {
+			AppTarget::Name(name) => self
+				.apps
+				.lock()
+				.unwrap()
+				.iter()
+				.find(|a| a.name == *name)
+				.map(|a| (a.volume_cubic, a.mute)),
+			AppTarget::SteamGame => self.steam_game().map(|game| (game.volume_cubic, game.mute)),
+		}
+	}
+
+	/// The game Steam is running, while it produces audio.
+	pub fn steam_game(&self) -> Option<SteamGame> {
+		self.steam_game.lock().unwrap().clone()
 	}
 
 	/// Subscribe to state-change notifications. `changed()` on the returned
@@ -130,6 +140,7 @@ pub fn start() -> Result<PwHandle> {
 	let sinks = Arc::new(Mutex::new(Vec::new()));
 	let sources = Arc::new(Mutex::new(Vec::new()));
 	let apps = Arc::new(Mutex::new(Vec::new()));
+	let steam_game = Arc::new(Mutex::new(None));
 	let default_sink_name = Arc::new(Mutex::new(None));
 	let default_source_name = Arc::new(Mutex::new(None));
 	let stream_targets = Arc::new(Mutex::new(HashMap::new()));
@@ -143,6 +154,7 @@ pub fn start() -> Result<PwHandle> {
 		sinks: sinks.clone(),
 		sources: sources.clone(),
 		apps: apps.clone(),
+		steam_game: steam_game.clone(),
 		default_sink_name: default_sink_name.clone(),
 		default_source_name: default_source_name.clone(),
 		stream_targets: stream_targets.clone(),
@@ -167,6 +179,7 @@ pub fn start() -> Result<PwHandle> {
 		sinks,
 		sources,
 		apps,
+		steam_game,
 		default_sink_name,
 		default_source_name,
 		stream_targets,
@@ -194,11 +207,17 @@ impl PwHandle {
 			sinks: Default::default(),
 			sources: Default::default(),
 			apps: Default::default(),
+			steam_game: Default::default(),
 			default_sink_name: Arc::new(Mutex::new(default_sink.map(str::to_owned))),
 			default_source_name: Default::default(),
 			stream_targets: routes(|s| s.1.to_owned()),
 			stream_sinks: routes(|s| s.2.to_owned()),
 			notify: Arc::new(notify),
 		}
+	}
+
+	/// Stand in for the backend publishing the running Steam game.
+	pub fn set_steam_game(&self, game: Option<SteamGame>) {
+		*self.steam_game.lock().unwrap() = game;
 	}
 }

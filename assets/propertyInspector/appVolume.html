@@ -7,6 +7,10 @@
 			let syncStep = () => {};
 			let syncLabel = () => {};
 			let syncSize = () => {};
+			let syncSteam = () => {};
+			// The picker entry for the Steam target. No application name starts
+			// with a NUL, so it cannot collide with a real one.
+			const STEAM_GAME = "\u0000steam-game";
 
 			function connectElgatoStreamDeckSocket(inPort, inPropertyInspectorUUID, inRegisterEvent, inInfo, inActionInfo) {
 				const websocket = new WebSocket("ws://localhost:" + inPort);
@@ -37,7 +41,9 @@
 
 				// The app the key controls: the user's live pick once they touch the
 				// picker, the saved setting until then.
-				let current = settings.app ?? "";
+				let current = settings.steam_game ? STEAM_GAME : (settings.app ?? "");
+				const steamNote = document.getElementById("steamNote");
+				syncSteam = () => { steamNote.style.display = app.value == STEAM_GAME ? "" : "none"; };
 
 				const useName = document.getElementById("useName");
 				let customName = settings.name ?? "";
@@ -89,7 +95,8 @@
 						event: "setSettings",
 						context: context,
 						payload: {
-							app: app.value,
+							app: app.value == STEAM_GAME ? "" : app.value,
+							steam_game: app.value == STEAM_GAME,
 							// Use the tracked custom label, not the live field: when
 							// "Application name" is checked the field still shows
 							// the (disabled) application name.
@@ -113,7 +120,10 @@
 					current = app.value || current;
 					app.innerHTML = "";
 					app.appendChild(new Option("— select application —", ""));
-					let found = false;
+					const steam = new Option("Running Steam game", STEAM_GAME);
+					steam.selected = current == STEAM_GAME;
+					app.appendChild(steam);
+					let found = steam.selected;
 					for (const a of apps) {
 						const option = new Option(a.name, a.name);
 						if (a.name == current) {
@@ -132,6 +142,7 @@
 					warning.style.display = loaded && current && !found ? "" : "none";
 					// Refresh the greyed "application name" label now the names are in.
 					syncLabel();
+					syncSteam();
 				};
 				renderApps([], false);
 
@@ -149,15 +160,20 @@
 	<body>
 		<div class="sdpi-wrapper">
 			<div class="action-title">Output App Volume</div>
-			<div class="action-desc">Adjust a specific application's volume (aggregated across its streams). On a keypad, choose whether a press raises, lowers, or mutes; an encoder rotates for volume and presses to mute.</div>
+			<div class="action-desc">Adjust a specific application's volume (aggregated across its streams), or that of whichever game Steam is running. On a keypad, choose whether a press raises, lowers, or mutes; an encoder rotates for volume and presses to mute.</div>
 			<div class="sdpi-item">
 				<div class="sdpi-item-label">Application</div>
-				<select id="app" class="sdpi-item-value select" onchange="update(); syncLabel()">
+				<select id="app" class="sdpi-item-value select" onchange="update(); syncLabel(); syncSteam()">
 					<option value="">— select application —</option>
 				</select>
 			</div>
 			<div id="warning" style="display: none; margin: -4px 0 8px; color: #f7821b; font-size: 9pt">
 				⚠ The saved application isn't currently running.
+			</div>
+			<div id="steamNote" class="action-desc" style="display: none">
+				Follows the game Steam is running, native or through Proton, from one
+				game to the next, and is labelled with its name. With no game playing,
+				the key reads "No game".
 			</div>
 			<div class="sdpi-item">
 				<div class="sdpi-item-label">Label</div>
@@ -219,7 +235,8 @@
 			<div class="action-desc">
 				Shown when no application is chosen, or the chosen one isn't playing: the key and the
 				touchstrip read "n/a" over a full bar in this colour, instead of a
-				level that is no longer true.
+				level that is no longer true. The Steam game's key reads "No game"
+				over it instead.
 			</div>
 		</div>
 	</body>

@@ -6,6 +6,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **Running Steam game** target for Output App Volume: the key follows whichever
+  game Steam is running, native or through Proton, shows its name, and reads
+  "No game" when none is playing.
+
 ### Fixed
 
 - **Input Device switches to a Bluetooth headset's microphone** while the headset

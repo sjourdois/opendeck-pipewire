@@ -29,3 +29,13 @@ pub struct AppDesc {
 	pub volume_cubic: f32,
 	pub mute: bool,
 }
+
+/// The game Steam is running, published while it produces audio, for the App
+/// Volume action's Steam target. `volume_cubic`/`mute` aggregate the game's
+/// streams as [`AppDesc`] does an app's.
+#[derive(Clone)]
+pub struct SteamGame {
+	pub name: String,
+	pub volume_cubic: f32,
+	pub mute: bool,
+}

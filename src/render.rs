@@ -315,6 +315,37 @@ pub fn label_bar_key(
 	colors: &BarColors,
 	ui: &VolumeUi,
 ) -> String {
+	let svg = format!(
+		r##"<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 128 128">
+{icon}{text}
+{bar}
+{slash}</svg>"##,
+		icon = icon_overlay(ui),
+		text = label_text(label, ui),
+		bar = level_bar(volume_cubic, muted, colors),
+		slash = mute_slash(muted, colors.mute())
+	);
+	data_uri(&svg)
+}
+
+/// An unavailable key that says why in words, such as "No game": `label` laid
+/// out as on [`label_bar_key`], over the full n/a bar of [`unavailable_key`].
+pub fn unavailable_label_key(label: &str, colors: &BarColors, ui: &VolumeUi) -> String {
+	let svg = format!(
+		r##"<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 128 128">
+{icon}{text}
+<rect x="14" y="{BAR_Y}" width="100" height="{BAR_H}" rx="6" fill="{na}"/>
+</svg>"##,
+		icon = icon_overlay(ui),
+		text = label_text(label, ui),
+		na = colors.unavailable(),
+	);
+	data_uri(&svg)
+}
+
+/// The `<text>` element of a key label, sized per [`fit_label`] and centred in
+/// the band above the bar.
+fn label_text(label: &str, ui: &VolumeUi) -> String {
 	let with_icon = ui.icon().is_some();
 	let (lines, size) = fit_label(label, ui.label_size, with_icon);
 	let s = size as f32;
@@ -333,16 +364,9 @@ pub fn label_bar_key(
 			)
 		})
 		.collect();
-	let svg = format!(
-		r##"<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 128 128">
-{icon}<text font-family="sans-serif" font-size="{size}" font-weight="bold" fill="#ffffff" text-anchor="middle">{text}</text>
-{bar}
-{slash}</svg>"##,
-		icon = icon_overlay(ui),
-		bar = level_bar(volume_cubic, muted, colors),
-		slash = mute_slash(muted, colors.mute())
-	);
-	data_uri(&svg)
+	format!(
+		r##"<text font-family="sans-serif" font-size="{size}" font-weight="bold" fill="#ffffff" text-anchor="middle">{text}</text>"##
+	)
 }
 
 /// A label as one line, for surfaces that can't break one: its lines joined
@@ -653,6 +677,18 @@ mod tests {
 			&VolumeUi::default(),
 		));
 		assert!(svg.contains(">n/a<"));
+		assert!(svg.contains(UNAVAILABLE));
+	}
+
+	#[test]
+	fn unavailable_label_key_says_why_over_the_na_bar() {
+		let svg = svg_of(&unavailable_label_key(
+			"No game",
+			&BarColors::default(),
+			&VolumeUi::default(),
+		));
+		assert!(svg.contains(">No game<"));
+		assert!(!svg.contains(">n/a<"));
 		assert!(svg.contains(UNAVAILABLE));
 	}
 

@@ -85,6 +85,9 @@ impl<'a> Label<'a> {
 struct BarSurface<'a> {
 	label: Label<'a>,
 	known: bool,
+	/// On a keypad, draw the label over the n/a bar instead of "n/a" when the
+	/// target is unavailable: for a label that says why, such as "No game".
+	idle: bool,
 	volume_cubic: f32,
 	muted: bool,
 	colors: &'a BarColors,
@@ -169,12 +172,12 @@ async fn bar(
 		}
 		Ok(())
 	} else if !surface.known {
-		instance
-			.set_image(
-				Some(render::unavailable_key(surface.colors, surface.ui)),
-				None,
-			)
-			.await
+		let image = if surface.idle {
+			render::unavailable_label_key(surface.label.text, surface.colors, surface.ui)
+		} else {
+			render::unavailable_key(surface.colors, surface.ui)
+		};
+		instance.set_image(Some(image), None).await
 	} else {
 		instance.set_image(Some(keypad()), None).await
 	}
@@ -195,6 +198,7 @@ pub async fn volume(
 	let surface = BarSurface {
 		label,
 		known,
+		idle: false,
 		volume_cubic: vol,
 		muted,
 		colors,
@@ -219,6 +223,7 @@ pub async fn mic(
 	let surface = BarSurface {
 		label,
 		known,
+		idle: false,
 		volume_cubic: vol,
 		muted,
 		colors,
@@ -246,6 +251,7 @@ pub async fn device(
 	let surface = BarSurface {
 		label,
 		known,
+		idle: false,
 		volume_cubic: vol,
 		muted,
 		colors,
@@ -273,6 +279,7 @@ pub async fn input(
 	let surface = BarSurface {
 		label,
 		known,
+		idle: false,
 		volume_cubic: vol,
 		muted,
 		colors,
@@ -324,21 +331,23 @@ pub async fn title(instance: &Instance, text: &str) -> OpenActionResult<()> {
 }
 
 /// The App Volume surface: the resolved label (custom label, else the
-/// application's name) with its live level bar (same surface as [`device`]).
-/// No app chosen, or a chosen app that isn't currently playing, shows "n/a"
-/// with a yellow bar.
+/// application's or game's name) with its live level bar (same surface as
+/// [`device`]). No app chosen, or a chosen app that isn't currently playing,
+/// shows "n/a" with a yellow bar — or, `idle`, the label over it on a keypad.
+/// `live` is the (volume_cubic, mute) to show, `None` while unavailable.
 pub async fn app(
 	instance: &Instance,
 	label: Label<'_>,
-	known: bool,
-	vol: f32,
-	muted: bool,
+	live: Option<(f32, bool)>,
+	idle: bool,
 	colors: &BarColors,
 	ui: &VolumeUi,
 ) -> OpenActionResult<()> {
+	let (vol, muted) = live.unwrap_or((0.0, false));
 	let surface = BarSurface {
 		label,
-		known,
+		known: live.is_some(),
+		idle,
 		volume_cubic: vol,
 		muted,
 		colors,

@@ -109,11 +109,18 @@ mod tests {
 	#[test]
 	fn app_payload() {
 		let s: AppVolumeSettings = serde_json::from_str(
-			r##"{"app":"Brave","name":"Navigateur","step":5,"mode":"up","unmute_color":"#3db36b","mute_color":"#ff3b30","unavailable_color":"#00ff00","icon":null,"limit_100":false}"##,
+			r##"{"app":"Brave","steam_game":false,"name":"Navigateur","step":5,"mode":"up","unmute_color":"#3db36b","mute_color":"#ff3b30","unavailable_color":"#00ff00","icon":null,"limit_100":false}"##,
 		)
 		.unwrap();
-		assert_eq!(app_volume::label(&s), "Navigateur");
+		let pw = crate::pw::PwHandle::fake(None, &[]);
+		assert_eq!(app_volume::label(&s, &pw), "Navigateur");
 		assert_eq!(s.colors.unavailable(), "#00ff00");
+		// The Steam target, and a profile saved before it existed.
+		let steam: AppVolumeSettings =
+			serde_json::from_str(r##"{"app":"","steam_game":true,"name":""}"##).unwrap();
+		assert!(app_volume::target(&steam) == Some(crate::command::AppTarget::SteamGame));
+		let old: AppVolumeSettings = serde_json::from_str(r##"{"app":"Brave"}"##).unwrap();
+		assert!(!old.steam_game);
 	}
 
 	#[test]

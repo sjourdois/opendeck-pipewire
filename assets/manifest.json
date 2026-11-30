@@ -58,7 +58,7 @@
 			"States": [{ "Image": "icons/appVolume" }],
 			"Controllers": ["Keypad", "Encoder"],
 			"SupportedInMultiActions": true,
-			"Tooltip": "Adjust a specific application's volume",
+			"Tooltip": "Adjust a specific application's volume, or the running Steam game's",
 			"Encoder": {
 				"layout": "$B1",
 				"TriggerDescription": {

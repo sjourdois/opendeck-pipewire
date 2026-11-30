@@ -11,11 +11,11 @@ use std::rc::Rc;
 
 use anyhow::Result;
 
-use crate::command::Command;
+use crate::command::{AppTarget, Command};
 
 use super::bluez::{self, ProfileInfo};
 use super::pod::{set_device_profile, set_device_route, set_node_props};
-use super::{AppDesc, Channels, SinkDesc, SinkSnapshot};
+use super::{AppDesc, Channels, SinkDesc, SinkSnapshot, SteamGame};
 
 /// Per-node info we track to resolve and mutate the default sink.
 struct NodeRef {
@@ -26,6 +26,9 @@ struct NodeRef {
 	is_stream: bool,
 	/// For an application output stream: its `application.name`.
 	app_name: Option<String>,
+	/// For an application output stream: the Steam game it belongs to, if Steam
+	/// launched its process (see [`crate::steam`]).
+	steam_game: Option<u64>,
 	/// `node.link-group`, shared by the two halves of a loopback: it is what ties
 	/// a routable stream to the sink applications actually feed.
 	link_group: Option<String>,
@@ -86,6 +89,11 @@ struct Inner {
 	/// Node id -> `node.name` of the sink it targets, from `target.object` in the
 	/// "default" metadata.
 	stream_targets: HashMap<u32, String>,
+	/// Steam game id -> its name, read once from the game's manifest.
+	steam_names: HashMap<u64, String>,
+	/// Client id -> the process behind it (`pipewire.sec.pid`), for the streams
+	/// of native PipeWire clients, whose nodes don't name their process.
+	client_pids: HashMap<u32, u32>,
 	/// The "default" metadata proxy + its listener, kept alive while connected.
 	_metadata: Option<(
 		pipewire::metadata::Metadata,
@@ -104,6 +112,8 @@ impl Inner {
 			routable_streams: HashMap::new(),
 			stream_groups: HashMap::new(),
 			stream_targets: HashMap::new(),
+			steam_names: HashMap::new(),
+			client_pids: HashMap::new(),
 			_metadata: None,
 			chans,
 		}
@@ -272,7 +282,46 @@ impl Inner {
 				mute,
 			})
 			.collect();
+		*self.chans.steam_game.lock().unwrap() = self.steam_game_id().map(|id| {
+			let streams = self.app_streams(&AppTarget::SteamGame);
+			SteamGame {
+				name: self.steam_names.get(&id).cloned().unwrap_or_default(),
+				volume_cubic: streams.iter().map(|n| n.volume_cubic).sum::<f32>()
+					/ streams.len() as f32,
+				mute: streams.iter().all(|n| n.mute),
+			}
+		});
 		self.bump();
+	}
+
+	/// The Steam game currently producing audio. Steam runs one game at a time;
+	/// should two ever overlap, the stream with the highest id decides, so the
+	/// choice stays put while both play.
+	fn steam_game_id(&self) -> Option<u64> {
+		self.nodes
+			.iter()
+			.filter_map(|(id, n)| Some((*id, n.steam_game?)))
+			.max_by_key(|(id, _)| *id)
+			.map(|(_, game)| game)
+	}
+
+	/// The application streams `target` designates.
+	fn app_streams(&self, target: &AppTarget) -> Vec<&NodeRef> {
+		let game = match target {
+			AppTarget::SteamGame => self.steam_game_id(),
+			AppTarget::Name(_) => None,
+		};
+		self.nodes
+			.values()
+			.filter(|n| n.is_stream)
+			.filter(|n| match target {
+				AppTarget::Name(app) => n
+					.app_name
+					.as_deref()
+					.is_some_and(|a| a.eq_ignore_ascii_case(app)),
+				AppTarget::SteamGame => game.is_some() && n.steam_game == game,
+			})
+			.collect()
 	}
 
 	fn default_sink_id(&self) -> Option<u32> {
@@ -319,6 +368,7 @@ impl Inner {
 		self.routable_streams.clear();
 		self.stream_groups.clear();
 		self.stream_targets.clear();
+		self.client_pids.clear();
 		self.publish_streams();
 		self.refresh_sinks();
 		self.refresh_sources();
@@ -476,8 +526,20 @@ fn on_global(
 				.add_listener_local()
 				.info(move |info| {
 					// Full props (unlike the registry global) carry
-					// `card.profile.device`, needed to address the hardware route.
+					// `card.profile.device`, needed to address the hardware route,
+					// and a stream's `application.process.id`.
 					if let Some(props) = info.props() {
+						if is_stream
+							&& info
+								.change_mask()
+								.contains(pipewire::node::NodeChangeMask::PROPS)
+						{
+							let game = steam_game(&inner_info, props);
+							if let Some(n) = inner_info.borrow_mut().nodes.get_mut(&id) {
+								n.steam_game = game;
+							}
+							inner_info.borrow().refresh_apps();
+						}
 						let rd = props
 							.get("card.profile.device")
 							.and_then(|s| s.parse::<i32>().ok());
@@ -528,6 +590,7 @@ fn on_global(
 					is_source,
 					is_stream,
 					app_name: if is_stream { app_name } else { None },
+					steam_game: None,
 					link_group: props.get("node.link-group").map(str::to_owned),
 					device_id,
 					route_device,
@@ -551,6 +614,12 @@ fn on_global(
 			b.refresh_sinks();
 			b.refresh_sources();
 			b.refresh_apps();
+		}
+
+		ObjectType::Client => {
+			if let Some(pid) = props.get("pipewire.sec.pid").and_then(|s| s.parse().ok()) {
+				inner.borrow_mut().client_pids.insert(global.id, pid);
+			}
 		}
 
 		ObjectType::Metadata => {
@@ -748,6 +817,7 @@ fn on_global_remove(inner: &Rc<RefCell<Inner>>, id: u32) {
 			b.stream_groups.remove(&name);
 		}
 		b.stream_targets.remove(&id);
+		b.client_pids.remove(&id);
 		b.publish_streams();
 	}
 	let b = inner.borrow();
@@ -800,36 +870,21 @@ fn on_command(inner: &Rc<RefCell<Inner>>, cmd: Command) {
 			}
 			return;
 		}
-		Command::AdjustAppVolume(app, delta) => {
+		Command::AdjustAppVolume(target, delta) => {
 			let b = inner.borrow();
-			let mut matched = 0;
-			for n in b.nodes.values().filter(|n| n.is_stream) {
-				if n.app_name
-					.as_deref()
-					.is_some_and(|a| a.eq_ignore_ascii_case(app))
-				{
-					let target = (n.volume_cubic + delta).clamp(0.0, 1.5);
-					set_node_props(&n.proxy, Some(cubic_to_linear(target)), None);
-					matched += 1;
-				}
+			let streams = b.app_streams(target);
+			if streams.is_empty() {
+				log::warn!("No active streams for {target:?}");
 			}
-			if matched == 0 {
-				log::warn!("No active streams for app '{app}'");
+			for n in streams {
+				let volume = (n.volume_cubic + delta).clamp(0.0, 1.5);
+				set_node_props(&n.proxy, Some(cubic_to_linear(volume)), None);
 			}
 			return;
 		}
-		Command::SetAppMute(app, value) => {
+		Command::SetAppMute(target, value) => {
 			let b = inner.borrow();
-			let streams: Vec<&NodeRef> = b
-				.nodes
-				.values()
-				.filter(|n| n.is_stream)
-				.filter(|n| {
-					n.app_name
-						.as_deref()
-						.is_some_and(|a| a.eq_ignore_ascii_case(app))
-				})
-				.collect();
+			let streams = b.app_streams(target);
 			// Toggle the app as a whole: it counts as muted only when every stream
 			// is, so one press always flips all its streams together (keeping them
 			// in sync rather than each toggling on its own state).
@@ -1173,6 +1228,39 @@ fn update_device_input_route(
 	} else {
 		dev.input_routes.remove(&index);
 	}
+}
+
+/// The Steam game an application stream belongs to, found from its process, and
+/// its name cached on first sight: the manifest's, else the application's own
+/// (a non-Steam shortcut has no manifest). `props` are the node's full props:
+/// a stream relayed by `pipewire-pulse` names its process there, though not in
+/// its registry global; a native client's comes from the client, whose
+/// `pipewire.sec.pid` is the PulseAudio server's for a relayed one.
+fn steam_game(
+	inner: &Rc<RefCell<Inner>>,
+	props: &pipewire::spa::utils::dict::DictRef,
+) -> Option<u64> {
+	let app_name = props.get("application.name");
+	let pid = match props.get("application.process.id") {
+		Some(pid) => pid.parse().ok()?,
+		None => {
+			let client = props.get("client.id")?.parse().ok()?;
+			*inner.borrow().client_pids.get(&client)?
+		}
+	};
+	let game = crate::steam::game_id(pid)?;
+	inner
+		.borrow_mut()
+		.steam_names
+		.entry(game)
+		.or_insert_with(|| {
+			let name = crate::steam::game_name(game)
+				.or_else(|| app_name.map(|a| a.strip_suffix(".exe").unwrap_or(a).to_owned()))
+				.unwrap_or_default();
+			log::info!("Steam game {game} '{name}' is playing");
+			name
+		});
+	Some(game)
 }
 
 /// Whether `media_class` is `class` or one of its subclasses, such as

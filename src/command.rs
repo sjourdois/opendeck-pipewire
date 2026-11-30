@@ -4,6 +4,15 @@
 //! backend thread applies it. Volume deltas are on the cubic/perceptual scale
 //! (see [`crate::pw`]). Names are `node.name` / `application.name` strings.
 
+/// The streams an App Volume key controls.
+#[derive(Debug, Clone, PartialEq)]
+pub enum AppTarget {
+	/// Every stream of the application with this `application.name`.
+	Name(String),
+	/// Every stream of the game Steam is currently running (see [`crate::steam`]).
+	SteamGame,
+}
+
 #[derive(Debug)]
 pub enum Command {
 	/// Change the default sink volume by this delta on the cubic scale.
@@ -19,9 +28,9 @@ pub enum Command {
 	/// virtual sink sends its output without disturbing the apps feeding it.
 	SetStreamTarget { stream: String, target: String },
 	/// Change the volume of every stream of an app by this cubic delta.
-	AdjustAppVolume(String, f32),
+	AdjustAppVolume(AppTarget, f32),
 	/// Set mute on every stream of an app. `None` toggles.
-	SetAppMute(String, Option<bool>),
+	SetAppMute(AppTarget, Option<bool>),
 	/// Change a specific sink's volume (by `node.name`) by this cubic delta.
 	AdjustSinkVolume(String, f32),
 	/// Set mute on a specific sink (by `node.name`). `None` toggles.

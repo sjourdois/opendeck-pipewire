@@ -242,19 +242,7 @@ pub async fn refresh_all(pw: &PwHandle, refresher: &Refresher) {
 		let Some(settings) = app.get(&inst.instance_id) else {
 			continue;
 		};
-		let target = settings.app.as_deref().filter(|s| !s.is_empty());
-		let live = target.and_then(|a| pw.app_state(a));
-		let (vol, mute) = live.unwrap_or((0.0, false));
-		let text = app_volume::label(settings);
-		let _ = display::app(
-			&inst,
-			display::Label::from_field(&settings.name, &text),
-			live.is_some(),
-			vol,
-			mute,
-			&settings.colors,
-			&settings.ui,
-		)
-		.await;
+		let live = app_volume::target(settings).and_then(|t| pw.app_state(&t));
+		let _ = app_volume::show(&inst, settings, pw, live).await;
 	}
 }

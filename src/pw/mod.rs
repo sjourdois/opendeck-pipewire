@@ -29,7 +29,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 pub use handle::{PwHandle, start};
-pub use types::{AppDesc, SinkDesc, SinkSnapshot};
+pub use types::{AppDesc, SinkDesc, SinkSnapshot, SteamGame};
 
 /// Shared state published from the PipeWire thread to the actions. Bundled into a
 /// struct to keep `run_loop`/`Inner` signatures small as the surface grows.
@@ -39,6 +39,7 @@ struct Channels {
 	sinks: Arc<Mutex<Vec<SinkDesc>>>,
 	sources: Arc<Mutex<Vec<SinkDesc>>>,
 	apps: Arc<Mutex<Vec<AppDesc>>>,
+	steam_game: Arc<Mutex<Option<SteamGame>>>,
 	/// `node.name` of the current default sink / source, for the cycling pickers.
 	default_sink_name: Arc<Mutex<Option<String>>>,
 	default_source_name: Arc<Mutex<Option<String>>>,

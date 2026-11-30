@@ -25,7 +25,7 @@ reimplemented natively in Rust.
 |--------|-------------|--------------|
 | **Output Volume** | Keypad · Encoder | Adjust the default output (sink) volume; live %-bar key image |
 | **Output Device Volume** | Keypad · Encoder | Adjust the volume of a specific named output device |
-| **Output App Volume** | Keypad · Encoder | Adjust the volume of a specific application (Firefox, Spotify, …) |
+| **Output App Volume** | Keypad · Encoder | Adjust the volume of a specific application (Firefox, Spotify, …), or of whichever game Steam is running |
 | **Output Device** | Keypad · Encoder | Switch the system default output; pick several devices to cycle through them, with a per-device icon and name, or one key per device, dimmed while another device is active; can retarget a single stream instead of the default |
 | **Input Volume** | Keypad · Encoder | Adjust the default input (mic/source) volume |
 | **Input Device Volume** | Keypad · Encoder | Adjust the volume of a specific named input device |
@@ -40,6 +40,17 @@ encoder the dial always rotates for volume and presses to mute, regardless of mo
 
 The **App Volume** key/dial shows a live level bar for the chosen application,
 aggregated across its streams.
+
+Its application list starts with **Running Steam game**: the key then follows
+whichever game Steam is running, native or through Proton, from one game to the
+next, without being set up again. A stream belongs to a game when its process,
+or one of that process's parents, carries the `SteamGameId` (or `SteamAppId`)
+Steam sets for the games it launches; the key is labelled with the game's name,
+read from its Steam manifest. A non-Steam shortcut started from Steam counts
+too, under its application name. With no game playing, the key reads
+**"No game"** over the n/a bar, even with a custom label. Manifests are looked
+up in a native Steam installation (`~/.steam/steam` or `~/.local/share/Steam`)
+and the libraries it lists; the Flatpak build of Steam is not supported.
 
 Every volume action **labels** itself: Output and Input Volume with the current
 default device, the Device Volume and App Volume actions with their own target.
