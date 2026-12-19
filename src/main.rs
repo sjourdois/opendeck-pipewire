@@ -50,8 +50,8 @@ impl GlobalEventHandler for Global {
 #[tokio::main]
 async fn main() -> OpenActionResult<()> {
 	// Logs are written to stdout, which OpenDeck redirects into the plugin log
-	// file (~/.config/opendeck/logs/plugins/<uuid>.log). Timestamps are UTC, to
-	// the millisecond: telling a late event from a slow reply needs that.
+	// file (~/.local/share/opendeck/logs/plugins/<uuid>.log). Timestamps are
+	// UTC, to the millisecond: telling a late event from a slow reply needs that.
 	{
 		use simplelog::*;
 		let config = ConfigBuilder::new()
