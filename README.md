@@ -184,6 +184,9 @@ cargo build --release      # -> target/release/opendeck-pipewire
 deno run -A build.ts <outDir> x86_64-unknown-linux-gnu
 ```
 
+The binary is meant to be launched by OpenDeck; run by hand, it only prints a
+usage note.
+
 CI builds the release `.sdPlugin` bundle (x86_64 + aarch64 Linux) automatically —
 see `.github/workflows/release.yml`. Pushing a `v*` tag attaches the zipped bundle
 to the GitHub release; `.github/workflows/ci.yml` runs fmt + clippy + build + tests on every

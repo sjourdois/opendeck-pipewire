@@ -47,8 +47,23 @@ impl GlobalEventHandler for Global {
 	}
 }
 
+const USAGE: &str = "\
+opendeck-pipewire: PipeWire audio control plugin for OpenDeck, which launches it.
+It takes no options of its own.
+";
+
 #[tokio::main]
 async fn main() -> OpenActionResult<()> {
+	let args: Vec<String> = std::env::args().collect();
+	if !args.iter().any(|arg| arg == "-port") {
+		if matches!(args.get(1).map(String::as_str), Some("-h" | "--help")) {
+			print!("{USAGE}");
+			return Ok(());
+		}
+		eprint!("{USAGE}");
+		std::process::exit(2);
+	}
+
 	// Logs are written to stdout, which OpenDeck redirects into the plugin log
 	// file (~/.local/share/opendeck/logs/plugins/<uuid>.log). Timestamps are
 	// UTC, to the millisecond: telling a late event from a slow reply needs that.
@@ -75,7 +90,7 @@ async fn main() -> OpenActionResult<()> {
 		Err(error) => {
 			log::error!("Failed to start PipeWire backend: {error}");
 			// Still connect so OpenDeck doesn't treat the plugin as crashed.
-			return run(std::env::args().collect()).await;
+			return run(args).await;
 		}
 	};
 
@@ -142,5 +157,5 @@ async fn main() -> OpenActionResult<()> {
 		});
 	}
 
-	run(std::env::args().collect()).await
+	run(args).await
 }

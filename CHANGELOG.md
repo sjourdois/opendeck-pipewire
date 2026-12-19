@@ -6,6 +6,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- Run by hand, the binary prints a usage note (`--help` included) instead of
+  panicking.
+
 ## [0.7.0]
 
 ### Added
