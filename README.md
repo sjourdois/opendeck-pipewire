@@ -186,7 +186,7 @@ deno run -A build.ts <outDir> x86_64-unknown-linux-gnu
 
 CI builds the release `.sdPlugin` bundle (x86_64 + aarch64 Linux) automatically —
 see `.github/workflows/release.yml`. Pushing a `v*` tag attaches the zipped bundle
-to the GitHub release; `.github/workflows/ci.yml` runs fmt + clippy + build on every
+to the GitHub release; `.github/workflows/ci.yml` runs fmt + clippy + build + tests on every
 push.
 
 Runtime PipeWire tools (`wpctl`, `pw-dump`, `pactl`) are **not** used by the
