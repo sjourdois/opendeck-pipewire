@@ -7,7 +7,7 @@ edition = "2024"
 
 [dependencies]
 # OpenDeck / Stream Deck plugin SDK — handles the Elgato WebSocket protocol.
-openaction = "2.7"
+openaction = "2.8"
 
 # Native PipeWire bindings. Requires system packages at build time:
 #   libpipewire-0.3-dev libspa-0.2-dev clang libclang-dev pkg-config

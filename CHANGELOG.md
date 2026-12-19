@@ -12,6 +12,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   game Steam is running, native or through Proton, shows its name, and reads
   "No game" when none is playing.
 
+### Changed
+
+- Bumped `openaction` to 2.8 and refreshed the other dependencies.
+
 ### Fixed
 
 - **Input Device switches to a Bluetooth headset's microphone** while the headset
