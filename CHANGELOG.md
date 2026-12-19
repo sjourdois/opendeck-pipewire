@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.7.0]
+
 ### Added
 
 - **Running Steam game** target for Output App Volume: the key follows whichever
@@ -230,7 +232,8 @@ dedicated Mute action), and **no Node.js or Wine** at runtime.
 - GPL-3.0-or-later license, CI (fmt + clippy + build) and a release workflow that
   bundles the `.sdPlugin` for x86_64 and aarch64 Linux.
 
-[Unreleased]: https://github.com/sjourdois/opendeck-pipewire/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/sjourdois/opendeck-pipewire/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/sjourdois/opendeck-pipewire/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/sjourdois/opendeck-pipewire/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/sjourdois/opendeck-pipewire/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/sjourdois/opendeck-pipewire/compare/v0.3.1...v0.4.0
